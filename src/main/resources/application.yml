@@ -1,0 +1,58 @@
+spring:
+  datasource:
+    # PostgreSQL; env vars let docker-compose point the app at the `db` service (defaults are for
+    # a locally-running Postgres, e.g. `docker compose up -d db`).
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:loans}
+    username: ${DB_USER:loans}
+    password: ${DB_PASSWORD:loans}
+  jpa:
+    hibernate:
+      ddl-auto: update   # prototype: auto-create/evolve the schema (use Flyway/Liquibase in production)
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true       # @Valid failures -> RFC 9457 ProblemDetail (off by default!)
+  jackson:
+    mapper:
+      accept-case-insensitive-enums: true   # body enums are case-insensitive ("mortgage" == "MORTGAGE")
+    deserialization:
+      fail-on-unknown-properties: true       # reject typo'd / unexpected JSON fields with a 400
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+server:
+  port: 8080
+
+logging:
+  level:
+    loan: INFO            # our code logs major operations at INFO (the dev profile raises this to DEBUG)
+
+# Configurable, realistic bounds + externalized messages. LoanValidator (@Value) enforces the limits;
+# LoanMessages (@ConfigurationProperties) supplies the user-facing text. Industry-standard ceilings
+# keep simulations realistic and close the int-overflow / unbounded-schedule / date-overflow edge
+# cases (see DESIGN.md). Messages live here so wording changes need no recompile — and it leaves a
+# clean seam for i18n (DESIGN.md explains the MessageSource path).
+loan:
+  limits:
+    max-term-months: 480             # 40 years — the longest mainstream mortgage term (most cap at 30)
+    max-amount: "100000000.00"       # 100M — covers jumbo / commercial lending; within DECIMAL(19,2)
+    max-annual-interest-rate: "100"  # 100% APR — generous ceiling; normal products sit far below
+    min-start-date: "1970-01-01"     # sane lower bound for a start date
+    max-start-date: "2100-12-31"     # upper bound; also keeps startDate + term inside LocalDate range
+    # decimals/dates are quoted so YAML keeps them as exact strings (unquoted -> parsed as double)
+  messages:
+    term-exceeds-max: "Term exceeds the maximum of %s months (%s years)."
+    amount-exceeds-max: "Amount exceeds the maximum of %s."
+    rate-exceeds-max: "Annual interest rate exceeds the maximum of %s%%."
+    start-date-out-of-range: "Start date must be between %s and %s."
+    loan-not-found: "Loan not found: %s"
+    invalid-request: "Invalid request: %s"
+    internal-error: "An unexpected error occurred; please try again later."
+    conflict: "This loan was modified by another request; re-fetch it and try again."
+    invalid-enum: "Invalid value '%s' for '%s'. Allowed values: [%s]."
+    malformed-body: "Malformed or unreadable request body."

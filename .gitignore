@@ -1,0 +1,28 @@
+# Maven
+target/
+
+# IDE — IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# IDE — Eclipse / VS Code
+.classpath
+.project
+.settings/
+.vscode/
+bin/
+
+# Claude Code
+.claude/
+
+# OS
+.DS_Store
+
+# Logs / misc
+*.log
+
+# Local docs (assignment brief, plan, full write-ups) — kept out of the submission
+docs/

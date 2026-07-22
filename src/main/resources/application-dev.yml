@@ -1,0 +1,12 @@
+# Dev-only profile — enable with: --spring.profiles.active=dev  (docker-compose sets it for the demo).
+# Verbose logging + SQL echo for local debugging. Keep it off in production.
+spring:
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    loan: DEBUG

@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>ee.lhv</groupId>
+    <artifactId>loan-management</artifactId>
+    <version>0.1.0</version>
+    <name>loan-management</name>
+    <description>Prototype: create loans and generate repayment schedules</description>
+
+    <properties>
+        <java.version>25</java.version>
+        <!-- Boot 4.1 already manages a JDK 25-compatible Lombok; keep this only if you hit an
+             AST/ExceptionInInitializerError at compile time. Must be >= 1.18.42 for Java 25. -->
+        <lombok.version>1.18.42</lombok.version>
+        <springdoc.version>3.0.3</springdoc.version>
+        <openpdf.version>3.0.5</openpdf.version>
+    </properties>
+
+    <dependencies>
+        <!-- Boot 4 renamed spring-boot-starter-web -> spring-boot-starter-webmvc.
+             Do NOT "correct" this back to -web (deprecated alias). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Swagger UI + OpenAPI (Spring Boot 4 line = springdoc 3.0.x) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- PDF export for GET /schedule?format=PDF. OpenPDF is an LGPL/MPL iText-4 fork;
+             its BouncyCastle/FOP/icu4j deps are optional and unused here (plain table output). -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>${openpdf.version}</version>
+        </dependency>
+
+        <!-- Lombok: compile-time only; Boot's repackage plugin excludes it from the fat jar -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- PostgreSQL — the app's database (run via docker-compose). Driver version managed by the BOM. -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Testcontainers: the @SpringBootTest integration tests run against a real PostgreSQL
+             container (so `./mvnw test` needs Docker running). Versions come from the Boot-managed
+             Testcontainers BOM. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Testcontainers 2.0 renamed modules: junit-jupiter -> testcontainers-junit-jupiter,
+             postgresql -> testcontainers-postgresql. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Already transitive via spring-boot-starter-test; declared explicitly so the
+             ${org.mockito:mockito-core:jar} path resolves for the -javaagent below. Version from the BOM. -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+
+            <!-- Boot 4.1's parent configures the compiler plugin with its own annotationProcessorPaths,
+                 which turns off classpath auto-discovery of Lombok. Without listing Lombok here, none of
+                 the @Getter/@Setter/@Builder code is generated (compile fails: "cannot find symbol getAmount()"). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+
+            <!-- Exposes each dependency's jar path as a ${groupId:artifactId:type} property, so the
+                 surefire argLine below can point -javaagent at Mockito's jar. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Load Mockito's inline mock-maker as an explicit -javaagent instead of letting it
+                 self-attach at runtime (which a future JDK will forbid). -Xshare:off silences the
+                 related class-data-sharing warning. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
