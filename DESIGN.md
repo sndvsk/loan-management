@@ -44,12 +44,15 @@ Core-first, in stages, verifying at each step:
 - **Built in dependency order:** scaffold → domain (enums + entity) → schedule generators (Strategy +
   factory) → web layer (DTOs, mapper, service, controller, errors) → tests → Docker/README, running
   the tests after each stage instead of batching failures.
-- **The calculation core was the priority.** The three generators + rounding/residue correction came
-  first and got the most attention. I verified the math three independent ways: a from-scratch
-  re-implementation, published mortgage figures (e.g. 200k / 4.5% / 30y → 1013.37), and
-  property-style invariant sweeps across edge inputs (penny amounts, zero/max rate, `n=1`, 100M).
-- **Fixed real Boot-4 modernization snags as they came up** — renamed starters, Lombok as an explicit
-  annotation processor, Testcontainers 2.0 module renames — and recorded them so they're not mysteries.
+- **The calculation core was the priority.** The three schedule generators came first and got the most
+  attention, including the rounding fix that makes every schedule close at exactly zero. I checked the
+  math three independent ways: a separate from-scratch implementation, a real published mortgage figure
+  (200k / 4.5% / 30y → €1013.37), and tests that assert the must-hold rules (principal sums to the
+  loan, balance ends at 0) across tricky inputs — penny amounts, 0%/100% rates, a 1-month term, 100M.
+- **Handled Spring Boot 4's growing pains.** Boot 4 is a new major version that renamed and moved a lot,
+  so several "obvious" Boot 3 names and setups don't work — the web starter, how Lombok is wired in, the
+  Testcontainers module names. I fixed each and left a `pom.xml` comment on why, so they don't look like
+  typos and get "corrected" back into a broken build.
 - **Then, once the core was solid, I layered on the optional items + some production concerns:** loan
   update, CSV/PDF export behind a `?format=` enum, configurable limits, input hardening with
   consistent `ProblemDetail` errors, safe logging, optimistic locking, and moving from an embedded DB
@@ -75,8 +78,11 @@ are what a real system would grow next, each a fairly isolated extension:
 - **Customer/borrower entity (one-to-many).** Today a loan stands alone. The natural next step is a
   `Customer` owning many `Loan`s (`@OneToMany`/`@ManyToOne`), so you can list a customer's loans,
   compute total exposure, and scope access per owner. Pulls in auth + ownership checks with it.
-- **Loan lifecycle & audit fields.** A `status` (ACTIVE / PAID_OFF / DEFAULTED), plus
-  `createdAt`/`updatedAt` (and `createdBy`) — the columns any real ledger needs.
+- **Loan lifecycle & immutable terms.** Today `PUT` fully replaces a loan — every field is freely
+  editable — which is right for a *simulator*. A real system would give the loan a `status`
+  (DRAFT / ACTIVE / PAID_OFF / DEFAULTED) and freeze the core terms (amount, rate, term) once it's
+  active: changing them is a restructure, not a field edit. Add `createdAt`/`updatedAt`/`createdBy`
+  audit columns with it.
 - **Payment tracking.** Persist the generated schedule and record *actual* payments against it, so
   the system shows planned vs. paid, arrears, and early-repayment recalculation — not just a
   freshly-computed projection each time.

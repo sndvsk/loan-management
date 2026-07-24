@@ -21,19 +21,21 @@ public class BulletScheduleGenerator implements RepaymentScheduleGenerator {
 
     @Override
     public RepaymentSchedule generate(Loan loan) {
-        int n = loan.getTermMonths();
+        int termMonths = loan.getTermMonths();
         BigDecimal principal = loan.getAmount().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal i = Rates.monthly(loan.getAnnualInterestRate());
+        BigDecimal monthlyRate = Rates.monthly(loan.getAnnualInterestRate());
 
-        List<ScheduleEntry> entries = new ArrayList<>(n);
+        // Bullet: interest = P·i on the full principal every period; the whole principal P is repaid
+        // at maturity — so each payment is P·i, and P·i + P in the final period.
+        List<ScheduleEntry> entries = new ArrayList<>(termMonths);
         BigDecimal totalInterest = BigDecimal.ZERO;
 
-        for (int period = 1; period <= n; period++) {
+        for (int period = 1; period <= termMonths; period++) {
             // Anchored to the start date's day-of-month (clamped in shorter months) — see
             // AnnuityScheduleGenerator for the rationale.
             LocalDate due = loan.getStartDate().plusMonths(period);
-            boolean last = (period == n);
-            BigDecimal interest = principal.multiply(i).setScale(2, RoundingMode.HALF_UP);
+            boolean last = (period == termMonths);
+            BigDecimal interest = principal.multiply(monthlyRate).setScale(2, RoundingMode.HALF_UP);
             BigDecimal principalPart = last ? principal : BigDecimal.ZERO;
             BigDecimal pay = interest.add(principalPart);
             BigDecimal remaining = last ? BigDecimal.ZERO : principal;
