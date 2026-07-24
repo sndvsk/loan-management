@@ -49,10 +49,6 @@ Core-first, in stages, verifying at each step:
   math three independent ways: a separate from-scratch implementation, a real published mortgage figure
   (200k / 4.5% / 30y → €1013.37), and tests that assert the must-hold rules (principal sums to the
   loan, balance ends at 0) across tricky inputs — penny amounts, 0%/100% rates, a 1-month term, 100M.
-- **Handled Spring Boot 4's growing pains.** Boot 4 is a new major version that renamed and moved a lot,
-  so several "obvious" Boot 3 names and setups don't work — the web starter, how Lombok is wired in, the
-  Testcontainers module names. I fixed each and left a `pom.xml` comment on why, so they don't look like
-  typos and get "corrected" back into a broken build.
 - **Then, once the core was solid, I layered on the optional items + some production concerns:** loan
   update, CSV/PDF export behind a `?format=` enum, configurable limits, input hardening with
   consistent `ProblemDetail` errors, safe logging, optimistic locking, and moving from an embedded DB
