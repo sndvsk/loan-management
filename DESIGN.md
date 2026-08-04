@@ -12,9 +12,11 @@ the clean, tested, extensible design, and the rest is chosen for clarity.
   interface, indexed by a Spring-injected factory — adding a model is a new class only.
   → `schedule/RepaymentScheduleGenerator.java`, `schedule/ScheduleGeneratorFactory.java:22`,
   `schedule/impl/*ScheduleGenerator.java:23`.
-- **`BigDecimal`, scale 2, HALF_UP; the final period absorbs rounding residue** so every schedule
-  closes at exactly 0 and `sum(principal) == amount`. → `schedule/Rates.java:16`;
-  `AnnuityScheduleGenerator.java:23` (the `period == n` branch).
+- **A `Money` value type over `BigDecimal`** (scale per `Currency`, HALF_UP) owns the money
+  mechanics — arithmetic, rounding, clamps — so the generators read as the repayment math, not
+  `setScale`/`min`/`max` plumbing; **the final period absorbs the rounding residue** so every
+  schedule closes at exactly 0 and `sum(principal) == amount`. → `money/Money.java`,
+  `money/Currency.java`, `schedule/impl/AnnuityScheduleGenerator.java` (the `period == termMonths` branch).
 - **Due dates anchor to the start date's day-of-month** (`startDate.plusMonths(period)`), clamping
   only in shorter months: Jan 31 → Feb 28, then *back* to Mar 31 — the banking convention. A naive
   cumulative `+1 month` would drift to the 28th permanently after the first February; caught in a
@@ -88,7 +90,8 @@ are what a real system would grow next, each a fairly isolated extension:
 - **Richer repayment modelling.** Variable/stepped or fixed-vs-floating interest (the Strategy seam
   already supports a new generator, or a `rate(period)` provider); a full capitalizing bullet
   (`P·(1+i)^n`); day-count conventions (ACT/365 vs 30/360); grace periods.
-- **Currency & rounding per currency** (EUR is assumed today).
+- **Per-loan currency.** The `Money`/`Currency` value types already carry per-currency scale and
+  rounding; the remaining step is a `currency` field on the loan + DTOs (EUR is assumed today).
 - **Schema migrations.** `ddl-auto: update` is fine for a prototype; production would own the schema
   with Flyway/Liquibase.
 - **List filtering/sorting**, **authentication**, **per-`LoanType` limits**, **full i18n**

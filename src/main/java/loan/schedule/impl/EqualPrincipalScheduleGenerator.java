@@ -2,12 +2,13 @@ package loan.schedule.impl;
 
 import loan.domain.Loan;
 import loan.domain.RepaymentScheduleType;
+import loan.money.Currency;
+import loan.money.Money;
 import loan.schedule.Rates;
 import loan.schedule.RepaymentSchedule;
 import loan.schedule.RepaymentScheduleGenerator;
 import loan.schedule.ScheduleEntry;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,31 +23,32 @@ public class EqualPrincipalScheduleGenerator implements RepaymentScheduleGenerat
     @Override
     public RepaymentSchedule generate(Loan loan) {
         int termMonths = loan.getTermMonths();
-        BigDecimal principal = loan.getAmount().setScale(2, RoundingMode.HALF_UP);
+        Currency currency = Currency.EUR;                       // EUR assumed today (Loan has no currency yet)
         BigDecimal monthlyRate = Rates.monthly(loan.getAnnualInterestRate());
+        Money principal = Money.of(loan.getAmount(), currency);
         // Equal-principal: fixed principal P/n each period; interest = outstanding balance·i;
         // payment = P/n + balance·i, so the total payment declines as the balance falls.
-        BigDecimal fixedPrincipal = principal.divide(BigDecimal.valueOf(termMonths), 2, RoundingMode.HALF_UP);
+        Money fixedPrincipal = principal.dividedBy(termMonths);
 
         List<ScheduleEntry> entries = new ArrayList<>(termMonths);
-        BigDecimal balance = principal;
-        BigDecimal totalInterest = BigDecimal.ZERO;
+        Money balance = principal;
+        Money totalInterest = Money.zero(currency);
 
         for (int period = 1; period <= termMonths; period++) {
             // Anchored to the start date's day-of-month (clamped in shorter months) — see
             // AnnuityScheduleGenerator for the rationale.
             LocalDate due = loan.getStartDate().plusMonths(period);
-            BigDecimal interest = balance.multiply(monthlyRate).setScale(2, RoundingMode.HALF_UP);
-            // residue lands on the last period; .min(balance) guards penny-scale inputs where the
+            Money interest = balance.times(monthlyRate);
+            // residue lands on the last period; cappedAt(balance) guards penny-scale inputs where the
             // rounded fixed part would overshoot before the last period (e.g. amount=0.02, termMonths=4)
-            BigDecimal principalPart = (period == termMonths) ? balance : fixedPrincipal.min(balance);
-            BigDecimal pay = principalPart.add(interest);
+            Money principalPart = (period == termMonths) ? balance : fixedPrincipal.cappedAt(balance);
+            Money pay = principalPart.plus(interest);
 
-            balance = balance.subtract(principalPart);
-            totalInterest = totalInterest.add(interest);
-            entries.add(new ScheduleEntry(period, due, pay, principalPart, interest,
-                                          balance.max(BigDecimal.ZERO)));
+            balance = balance.minus(principalPart);
+            totalInterest = totalInterest.plus(interest);
+            entries.add(new ScheduleEntry(period, due, pay.toBigDecimal(), principalPart.toBigDecimal(),
+                                          interest.toBigDecimal(), balance.atLeastZero().toBigDecimal()));
         }
-        return RepaymentSchedule.of(loan, entries, totalInterest);
+        return RepaymentSchedule.of(loan, entries, totalInterest.toBigDecimal());
     }
 }
