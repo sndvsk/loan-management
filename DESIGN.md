@@ -77,8 +77,11 @@ are what a real system would grow next, each a fairly isolated extension:
 - **Loan lifecycle & immutable terms.** Today `PUT` fully replaces a loan — every field is freely
   editable — which is right for a *simulator*. A real system would give the loan a `status`
   (DRAFT / ACTIVE / PAID_OFF / DEFAULTED) and freeze the core terms (amount, rate, term) once it's
-  active: changing them is a restructure, not a field edit. Add `createdAt`/`updatedAt`/`createdBy`
-  audit columns with it.
+  active: changing them is a restructure, not a field edit.
+- **Audit columns.** Track who created/changed each loan and when
+  (`created_at`, `updated_at`, `created_by`, `updated_by`) — Spring Data JPA Auditing provides these
+  almost for free, and a full change history (every edit as its own row) is Hibernate Envers.
+  The kind of traceability a lending product needs.
 - **Payment tracking.** Persist the generated schedule and record *actual* payments against it, so
   the system shows planned vs. paid, arrears, and early-repayment recalculation — not just a
   freshly-computed projection each time.
